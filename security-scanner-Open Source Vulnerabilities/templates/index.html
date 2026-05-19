@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dependency Vulnerability Scanner</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2027;
+      --panel-2: #232b35;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --critical: #f85149;
+      --high: #ff7b72;
+      --moderate: #f0883e;
+      --low: #d2a8ff;
+      --ok: #3fb950;
+      --border: #30363d;
+      --radius: 8px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      padding: 24px 32px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #161b22 0%, var(--bg) 100%);
+    }
+    header h1 { margin: 0; font-size: 22px; letter-spacing: 0.2px; }
+    header p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 24px 32px 60px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 16px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    button, .button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background .15s, border-color .15s;
+    }
+    button:hover, .button:hover { background: #2d343d; border-color: #444c56; }
+    button.primary { background: var(--accent); color: #0f1419; border-color: var(--accent); font-weight: 600; }
+    button.primary:hover { background: #79b8ff; border-color: #79b8ff; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    textarea {
+      width: 100%;
+      min-height: 180px;
+      background: #0d1117;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 13px;
+      resize: vertical;
+    }
+    input[type=file] { color: var(--muted); }
+    .muted { color: var(--muted); font-size: 13px; }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat {
+      background: var(--panel-2);
+      padding: 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    .stat .num { font-size: 24px; font-weight: 700; }
+    .stat .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px; }
+    .finding {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      background: var(--panel-2);
+    }
+    .finding-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .finding-title {
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .finding code {
+      background: rgba(110, 118, 129, 0.2);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 12.5px;
+    }
+    .severity {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .severity.CRITICAL { background: rgba(248, 81, 73, 0.18); color: var(--critical); border: 1px solid rgba(248, 81, 73, 0.4); }
+    .severity.HIGH     { background: rgba(255, 123, 114, 0.18); color: var(--high); border: 1px solid rgba(255, 123, 114, 0.4); }
+    .severity.MODERATE, .severity.MEDIUM { background: rgba(240, 136, 62, 0.18); color: var(--moderate); border: 1px solid rgba(240, 136, 62, 0.4); }
+    .severity.LOW      { background: rgba(210, 168, 255, 0.18); color: var(--low); border: 1px solid rgba(210, 168, 255, 0.4); }
+    .severity.UNKNOWN  { background: rgba(139, 148, 158, 0.18); color: var(--muted); border: 1px solid rgba(139, 148, 158, 0.4); }
+    .summary-text { margin: 8px 0; color: var(--muted); font-size: 13.5px; }
+    .references a { color: var(--accent); text-decoration: none; word-break: break-all; }
+    .references a:hover { text-decoration: underline; }
+    .references { margin-top: 8px; font-size: 12.5px; }
+    .ok { color: var(--ok); }
+    .error { color: var(--critical); }
+    .loading { color: var(--muted); font-style: italic; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+    .tab {
+      padding: 6px 12px; border-radius: 6px 6px 0 0; cursor: pointer;
+      border: 1px solid var(--border); border-bottom: none; background: #0d1117; color: var(--muted);
+      font-size: 13px;
+    }
+    .tab.active { background: var(--panel); color: var(--text); }
+    .pill {
+      background: rgba(88, 166, 255, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(88, 166, 255, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+    }
+    footer { color: var(--muted); font-size: 12px; text-align: center; padding: 24px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Dependency Vulnerability Scanner</h1>
+    <p>Educational tool that checks <code>requirements.txt</code> and <code>package.json</code> files against the OSV.dev vulnerability database.</p>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h2>1. Provide a manifest</h2>
+      <div class="tabs">
+        <div class="tab active" data-tab="paste">Paste text</div>
+        <div class="tab" data-tab="upload">Upload file</div>
+      </div>
+
+      <div id="tab-paste">
+        <textarea id="manifest" placeholder="Paste requirements.txt or package.json contents here…"></textarea>
+        <div class="row" style="margin-top: 10px;">
+          <button onclick="loadSample('requirements.txt')">Load sample requirements.txt</button>
+          <button onclick="loadSample('package.json')">Load sample package.json</button>
+        </div>
+      </div>
+
+      <div id="tab-upload" style="display: none;">
+        <input type="file" id="fileInput" accept=".txt,.json,application/json,text/plain" />
+        <p class="muted" style="margin: 8px 0 0;">Max 1 MB. Files are processed in-memory and never stored on disk.</p>
+      </div>
+
+      <div class="row" style="margin-top: 16px;">
+        <button class="primary" id="scanBtn" onclick="runScan()">Scan for vulnerabilities</button>
+        <span id="status" class="muted"></span>
+      </div>
+    </div>
+
+    <div id="results"></div>
+  </div>
+
+  <footer>
+    Powered by <a href="https://osv.dev" style="color: var(--accent);">OSV.dev</a> · For educational use · Always verify findings before acting on them.
+  </footer>
+
+  <script>
+    // ---- tab switching --------------------------------------------------
+    document.querySelectorAll('.tab').forEach(t => {
+      t.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+        t.classList.add('active');
+        document.getElementById('tab-paste').style.display  = t.dataset.tab === 'paste'  ? '' : 'none';
+        document.getElementById('tab-upload').style.display = t.dataset.tab === 'upload' ? '' : 'none';
+      });
+    });
+
+    // ---- sample loaders -------------------------------------------------
+    async function loadSample(name) {
+      const r = await fetch('/api/sample/' + name);
+      if (!r.ok) return;
+      document.getElementById('manifest').value = await r.text();
+    }
+
+    // ---- scan -----------------------------------------------------------
+    async function runScan() {
+      const btn      = document.getElementById('scanBtn');
+      const status   = document.getElementById('status');
+      const results  = document.getElementById('results');
+      const fileInp  = document.getElementById('fileInput');
+      const manifest = document.getElementById('manifest').value;
+
+      results.innerHTML = '';
+      btn.disabled = true;
+      status.textContent = 'Scanning…';
+      status.className = 'loading';
+
+      try {
+        const form = new FormData();
+        if (fileInp.files.length > 0) {
+          form.append('file', fileInp.files[0]);
+        } else {
+          form.append('content', manifest);
+        }
+        const resp = await fetch('/api/scan', { method: 'POST', body: form });
+        const data = await resp.json();
+
+        if (!resp.ok) {
+          throw new Error(data.error || 'Scan failed');
+        }
+        renderReport(data);
+        status.textContent = 'Done.';
+        status.className = 'ok';
+      } catch (err) {
+        status.textContent = 'Error: ' + err.message;
+        status.className = 'error';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ---- rendering ------------------------------------------------------
+    function escape(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      }[c]));
+    }
+
+    function renderReport(r) {
+      const findings = r.findings || [];
+      const counts = r.counts || {};
+      const noIssues = findings.length === 0;
+
+      const summary = `
+        <div class="card">
+          <h2>2. Scan summary <span class="pill">${escape(r.manifest_kind)}</span></h2>
+          <div class="summary">
+            <div class="stat"><div class="num">${r.scanned}</div><div class="label">Dependencies</div></div>
+            <div class="stat"><div class="num">${r.vulnerable_packages}</div><div class="label">Vulnerable pkgs</div></div>
+            <div class="stat"><div class="num" style="color: var(--critical)">${counts.CRITICAL || 0}</div><div class="label">Critical</div></div>
+            <div class="stat"><div class="num" style="color: var(--high)">${counts.HIGH || 0}</div><div class="label">High</div></div>
+            <div class="stat"><div class="num" style="color: var(--moderate)">${counts.MODERATE || 0}</div><div class="label">Moderate</div></div>
+            <div class="stat"><div class="num" style="color: var(--low)">${counts.LOW || 0}</div><div class="label">Low</div></div>
+          </div>
+          ${noIssues
+            ? '<p class="ok">✓ No known vulnerabilities were found for the pinned versions in this manifest.</p>'
+            : '<p class="muted">Findings are sorted worst-first. Click reference links for full advisory details.</p>'}
+        </div>
+      `;
+
+      const list = findings.map(f => `
+        <div class="finding">
+          <div class="finding-head">
+            <div>
+              <div class="finding-title">
+                <code>${escape(f.package)}@${escape(f.version)}</code>
+                <span class="muted">· ${escape(f.ecosystem)}</span>
+              </div>
+              <div class="muted" style="font-size: 12.5px; margin-top: 2px;">
+                ${escape(f.id)}
+                ${f.aliases && f.aliases.length ? '· ' + f.aliases.map(escape).join(', ') : ''}
+              </div>
+            </div>
+            <span class="severity ${escape(f.severity)}">${escape(f.severity)}</span>
+          </div>
+          <div class="summary-text">${escape(f.summary)}</div>
+          ${f.fixed_version
+            ? `<div class="muted" style="font-size: 13px;">Fixed in: <code>${escape(f.fixed_version)}</code></div>`
+            : ''}
+          ${f.references && f.references.length
+            ? `<div class="references">${f.references.map(u => `<a href="${escape(u)}" target="_blank" rel="noopener noreferrer">${escape(u)}</a>`).join('<br>')}</div>`
+            : ''}
+        </div>
+      `).join('');
+
+      document.getElementById('results').innerHTML = summary + list;
+    }
+  </script>
+</body>
+</html>

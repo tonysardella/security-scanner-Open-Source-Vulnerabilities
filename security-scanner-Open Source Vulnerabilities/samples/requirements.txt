@@ -1,0 +1,9 @@
+# Sample requirements.txt with deliberately old versions so you can
+# see the scanner light up. DO NOT install these versions in real projects.
+django==2.2.0
+flask==0.12.0
+requests==2.19.0
+pyyaml==5.1
+jinja2==2.10
+urllib3==1.24.1
+pillow==5.2.0
